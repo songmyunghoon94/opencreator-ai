@@ -1,5 +1,9 @@
 name: WhisperX duration benchmark
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/whisperx-duration.yml'
   workflow_dispatch:
     inputs:
       seconds:
@@ -15,8 +19,12 @@ jobs:
   benchmark:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        seconds: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('[{0}]', inputs.seconds) || '[60,1800]') }}
     env:
-      TARGET_SECONDS: ${{ inputs.seconds }}
+      TARGET_SECONDS: ${{ matrix.seconds }}
       HF_HUB_DISABLE_TELEMETRY: '1'
       OMP_NUM_THREADS: '2'
     steps:
@@ -73,11 +81,16 @@ jobs:
           assert inspect_sync(read_srt(root / "captions.srt"), duration, read_words(root / "word_times.csv"))["status"] == "PASS_AGAINST_SUPPLIED_ALIGNMENT"
           print({k: report[k] for k in ("audio_duration_seconds", "cue_count", "status")})
           PY
+      - name: Print duration metrics
+        if: always()
+        run: |
+          if [ -f duration-metrics.txt ]; then cat duration-metrics.txt; fi
+          if [ -f duration-result/sync_report.json ]; then python -c 'import json; d=json.load(open("duration-result/sync_report.json")); print({k:d.get(k) for k in ("audio_duration_seconds","cue_count","status","reference_text_matches","reference_error","issues")})'; fi
       - name: Preserve benchmark diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: duration-benchmark
+          name: duration-benchmark-${{ matrix.seconds }}
           path: |
             duration-result/
             duration-metrics.txt
