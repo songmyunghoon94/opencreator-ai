@@ -38,13 +38,14 @@ def build_command(visuals, values):
     return args
 
 
-def main():
+def main(smoke=False):
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
 
     root = tk.Tk()
     root.title("OpenCreator AI — Local Video Production")
     root.geometry("880x820")
+    smoke_exit = []
     panel = ttk.Frame(root, padding=12)
     panel.pack(fill="both", expand=True)
     panel.columnconfigure(1, weight=1)
@@ -195,8 +196,38 @@ def main():
     start.grid(row=row, column=0, columnspan=2, sticky="ew", pady=4)
     root.protocol("WM_DELETE_WINDOW", close)
     root.after(100, poll)
+    if smoke:
+        # Exercise actual Tk widgets and event loop; no media or display interaction required.
+        def exercise():
+            try:
+                clips.insert('end', 'first.png', 'second.mp4')
+                clips.selection_set(1)
+                move(-1)
+                assert clips.get(0, 'end') == ('second.mp4', 'first.png')
+                remove()
+                assert clips.get(0, 'end') == ('first.png',)
+                variables['narration'].set('voice.wav')
+                variables['output_dir'].set('smoke-output')
+                variables['auto_align'].set(True)
+                args = build_command(clips.get(0, 'end'), {k: v.get() for k, v in variables.items()})
+                assert '--auto-align' in args and '--retry-model' in args
+                root.update_idletasks()
+                assert root.winfo_exists() and start.winfo_ismapped()
+                smoke_exit.append(0)
+            except Exception as exc:
+                print(f'GUI smoke test failed: {exc}', file=sys.stderr)
+                smoke_exit.append(1)
+            finally:
+                root.destroy()
+        root.after(200, exercise)
     root.mainloop()
+    if smoke:
+        if smoke_exit == [0]:
+            print('GUI_SMOKE_PASS')
+            return 0
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main(smoke="--smoke-test" in sys.argv))
