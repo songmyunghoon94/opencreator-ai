@@ -13,7 +13,7 @@ from main import SIZES
 
 def produce(visuals, narration, directory, *, preset="shorts", scene_seconds=None,
             fit="contain", short_video="freeze", subtitles=None, word_times=None,
-            auto_align=False, reference=None, language=None, music=None,
+            auto_align=False, reference=None, language=None, model="small", device="cpu", batch_size=4, music=None,
             normalize=False, target_lufs=-21, music_db=-20, font_size=70,
             position=60, outline=3, font="sans-serif"):
     if auto_align and (subtitles or word_times):
@@ -39,7 +39,8 @@ def produce(visuals, narration, directory, *, preset="shorts", scene_seconds=Non
             alignment = root / "alignment"
             args = [sys.executable, str(Path(__file__).with_name("align_audio.py")),
                     "--audio", str(narration), "--output-dir", str(alignment),
-                    "--preset", preset, "--font-size", str(font_size), "--outline", str(outline)]
+                    "--preset", preset, "--font-size", str(font_size), "--outline", str(outline),
+                    "--model", model, "--device", device, "--batch-size", str(batch_size)]
             if reference:
                 args += ["--reference", str(Path(reference).resolve())]
             if language:
@@ -89,6 +90,9 @@ def main():
     parser.add_argument("--auto-align", action="store_true")
     parser.add_argument("--reference")
     parser.add_argument("--language", choices=["ko", "en", "es"])
+    parser.add_argument("--model", default="small")
+    parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--music")
     parser.add_argument("--normalize", action="store_true")
     parser.add_argument("--target-lufs", type=float, default=-21)
