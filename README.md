@@ -6,7 +6,8 @@ Early-stage open-source tooling for local multimedia production on modest hardwa
 
 - CPU-based FFmpeg rendering to 1080 × 1920 (shorts) or 1920 × 1080 (landscape).
 - Aspect-ratio-preserving image scaling and padding.
-- Optional UTF-8 SRT subtitle burn-in; no automatic transcription or alignment yet.
+- Optional UTF-8 SRT burn-in with configurable size, vertical position, outline and font; single-line layout.
+- Subtitle timing validation against audio duration and optional externally generated word-level timestamps. No automatic transcription or forced alignment yet.
 - H.264 video and AAC audio; refuses to overwrite existing output.
 
 ## Requirements
@@ -24,6 +25,31 @@ python main.py --image cover.png --audio narration.wav --subtitles captions.srt 
 ```
 
 Use your own authorized input files. Output paths must not already exist.
+
+## Subtitle styling and sync checks
+
+```sh
+python main.py --image cover.png --audio narration.wav --subtitles captions.srt --output styled.mp4 --font-size 70 --subtitle-position 60 --outline 3 --font "Malgun Gothic"
+```
+
+Defaults: ASS font size 70, white text, black outline 3, horizontal center and vertical center at 60% from the top. The ASS canvas matches the output resolution; actual glyph height depends on the selected font. Existing multiline cues are joined into one line; cues estimated to exceed 90% of the frame width are rejected rather than automatically wrapped. The width check is a heuristic, so visually review the result. Install a font supporting your language. Only plain-text SRT is supported; use non-overlapping cues.
+
+Check subtitle timing:
+
+```sh
+python sync_check.py --audio narration.wav --subtitles captions.srt
+python sync_check.py --audio narration.wav --subtitles captions.srt --word-times word_times.csv --tolerance-ms 150
+```
+
+CSV columns: `word,start,end` (seconds), in chronological order, with non-overlapping words and the same complete narration as the subtitles. Example:
+
+```csv
+word,start,end
+Hello,0.10,0.45
+world,0.50,0.90
+```
+
+The JSON report compares each cue with the first and last matching aligned word, validates text coverage and audio duration, and flags errors beyond the configured tolerance. Exit codes: 0 = pass against supplied alignment, 1 = mismatch, 2 = invalid input/tool error, 3 = timing-only check without alignment. Supplied word times must be independently generated from the same audio; a pass does not prove their accuracy. No direct listening, acoustic alignment or automatic correction is performed.
 
 ## Reproducible demo
 
