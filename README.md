@@ -70,7 +70,7 @@ The pipeline aligns the recognized transcript, not an arbitrary supplied script.
 - `recognized.txt`: ASR transcript.
 - `sync_report.json`: coverage, timing and optional original-script comparison.
 
-A single long word can exceed the target duration; a word that exceeds the width limit is rejected. Formatting, Arabic digits versus spoken number words, and ASR errors can cause reference mismatch. Review failures manually. Exit 0 means internally consistent generated timestamps, **not** independently verified acoustic accuracy. Exit 1 means mismatch; exit 2 means execution or alignment error. Real model execution and Windows/CUDA compatibility remain unverified.
+A single long word can exceed the target duration; a word that exceeds the width limit is rejected. Formatting, Arabic digits versus spoken number words, and ASR errors can cause reference mismatch. Review failures manually. Exit 0 means internally consistent generated timestamps, **not** independently verified acoustic accuracy. Exit 1 means mismatch; exit 2 means execution or alignment error. A real English synthetic-speech CPU test passed on Linux; see [validation record](VALIDATION.md). Korean/Spanish, Windows real-model execution, CUDA and longer speech require separate validation.
 
 After reviewing the report, render using matching settings:
 
@@ -97,6 +97,18 @@ python -m unittest discover -s tests -v
 ```
 
 Unit tests use mocked FFmpeg calls. Real integration tests render both presets with synthetic media and use ffprobe to check dimensions, codecs and duration. Set `OPENCREATOR_REAL_TESTS=1` to enable them (PowerShell: `$env:OPENCREATOR_REAL_TESTS = '1'`). GitHub Actions is configured to run real integration tests on Linux; Windows real rendering requires separate validation. No public usage or dependency statistics are claimed.
+
+## Independent timing benchmark
+
+Compare generated word boundaries with a separate, independently annotated `word,start,end` CSV. Both files must describe the same audio and contain identical normalized word sequences.
+
+```sh
+python benchmark_alignment.py --generated output/alignment/word_times.csv --reference annotated_word_times.csv --tolerance-ms 150
+```
+
+Reports per-word start/end errors, mean and maximum absolute boundary error, and percentage of words within tolerance. This tool cannot authenticate the reference annotation. Do not reuse the generated CSV as a reference.
+
+The multilingual smoke workflow tests synthetic English, Korean and Spanish. The manually triggered [duration benchmark](https://github.com/songmyunghoon94/opencreator-ai/actions/workflows/whisperx-duration.yml) offers approximately one-minute and thirty-minute repeated synthetic speech, capturing CPU wall time and peak memory. These tests are not substitutes for real narration or GPU validation.
 
 ## Roadmap
 
