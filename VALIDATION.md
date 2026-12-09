@@ -29,3 +29,11 @@ No user adoption, independent timing accuracy or production performance claims a
 - [Audio mixer and production pipeline tests](https://github.com/songmyunghoon94/opencreator-ai/actions/runs/48256088109): all five jobs passed. The Linux real-render job ran 32 tests, including actual audio mixing, black/silent video inspection, full production from synthetic media and alignment-failure blocking.
 - [Reference mismatch diagnostic tests](https://github.com/songmyunghoon94/opencreator-ai/actions/runs/48256344446): passed.
 - Desktop GUI prototype and command construction tests added subsequently. Actual Windows window interaction, real Korean/Spanish narration accuracy, long-duration processing and low-VRAM GPU performance remain unverified.
+
+## Extended validation — 2026-12-09
+
+- [Desktop GUI smoke test](https://github.com/songmyunghoon94/opencreator-ai/actions/runs/48257278297): actual Tk window creation, event loop, clip reordering/removal and command construction passed on Windows and Linux. Full interactive video production on a user's PC is not covered.
+- [Korean/Spanish larger-model retry](https://github.com/songmyunghoon94/opencreator-ai/actions/runs/48257337586): configured and launched; results not yet recorded. The exact reference gate is unchanged; normalized character edit rate reports the observed mismatch.
+- [Independent synthetic timing benchmark](https://github.com/songmyunghoon94/opencreator-ai/actions/runs/48257438696): launched using independent waveform activity envelopes and sample offsets; not human-annotated boundaries. Result pending at recording time.
+- [WhisperX duration benchmark](https://github.com/songmyunghoon94/opencreator-ai/actions/runs/48257475769): 60- and 1800-second synthetic speech jobs launched; results pending at recording time.
+- [Long video benchmark](https://github.com/songmyunghoon94/opencreator-ai/actions/runs/48257543712): 60- and 1800-second Full HD synthetic video production and technical QC jobs launched; results pending at recording time.
