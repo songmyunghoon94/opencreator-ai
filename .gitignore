@@ -232,3 +232,5 @@ __marimo__/
 *.mp3
 *.safetensors
 *.ckpt
+
+.venv-whisperx/
