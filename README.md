@@ -7,7 +7,7 @@ Early-stage open-source tooling for local multimedia production on modest hardwa
 - CPU-based FFmpeg rendering to 1080 × 1920 (shorts) or 1920 × 1080 (landscape).
 - Aspect-ratio-preserving image scaling and padding.
 - Optional UTF-8 SRT burn-in with configurable size, vertical position, outline and font; single-line layout.
-- Subtitle timing validation against audio duration and optional externally generated word-level timestamps. No automatic transcription or forced alignment yet.
+- Subtitle timing validation against audio duration and optional externally generated word-level timestamps. Optional WhisperX transcription and word alignment are available as an experimental pipeline.
 - H.264 video and AAC audio; refuses to overwrite existing output.
 
 ## Requirements
@@ -51,6 +51,33 @@ world,0.50,0.90
 
 The JSON report compares each cue with the first and last matching aligned word, validates text coverage and audio duration, and flags errors beyond the configured tolerance. Exit codes: 0 = pass against supplied alignment, 1 = mismatch, 2 = invalid input/tool error, 3 = timing-only check without alignment. Supplied word times must be independently generated from the same audio; a pass does not prove their accuracy. No direct listening, acoustic alignment or automatic correction is performed.
 
+## Experimental speech-to-caption pipeline
+
+Install the optional dependency in a dedicated environment. On Windows (PowerShell):
+
+```powershell
+python -m venv .venv-whisperx
+.\.venv-whisperx\Scripts\python.exe -m pip install -r requirements-whisperx.txt
+.\.venv-whisperx\Scripts\python.exe align_audio.py --audio narration.wav --language ko --reference narration.txt --output-dir output/alignment
+```
+
+CPU, int8, small model and batch size 4 are the defaults. The first run downloads speech and language-specific alignment models. Optional CUDA mode requires a compatible PyTorch/CUDA/cuDNN installation; GPU memory usage has not been benchmarked. See [WhisperX upstream instructions](https://github.com/m-bain/whisperX). Use `--language en` or `--language es` for English/Spanish. Omit `--reference` to transcribe without an original script.
+
+The pipeline aligns the recognized transcript, not an arbitrary supplied script. It rejects missing or overlapping word intervals rather than fabricating times, groups words into one-line cues using a width heuristic, pauses, punctuation and a target maximum cue duration (3.5 seconds), then exports:
+
+- `word_times.csv`: measured word intervals.
+- `captions.srt`: grouped cues.
+- `recognized.txt`: ASR transcript.
+- `sync_report.json`: coverage, timing and optional original-script comparison.
+
+A single long word can exceed the target duration; a word that exceeds the width limit is rejected. Formatting, Arabic digits versus spoken number words, and ASR errors can cause reference mismatch. Review failures manually. Exit 0 means internally consistent generated timestamps, **not** independently verified acoustic accuracy. Exit 1 means mismatch; exit 2 means execution or alignment error. Real model execution and Windows/CUDA compatibility remain unverified.
+
+After reviewing the report, render using matching settings:
+
+```powershell
+python main.py --image cover.png --audio narration.wav --subtitles output/alignment/captions.srt --output final.mp4 --preset shorts --font-size 70 --subtitle-position 60 --outline 3 --font "Malgun Gothic"
+```
+
 ## Reproducible demo
 
 Generate synthetic media and render a two-second example without supplying any media or API key:
@@ -73,7 +100,7 @@ Unit tests use mocked FFmpeg calls. Real integration tests render both presets w
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md). WhisperX alignment, ComfyUI, TTS and additional automation are planned, not implemented.
+See [ROADMAP.md](ROADMAP.md). The optional WhisperX adapter is experimental. Independent acoustic verification, ComfyUI, TTS and additional automation are planned.
 
 ## Contributing and license
 
