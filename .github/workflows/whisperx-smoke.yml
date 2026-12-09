@@ -1,0 +1,67 @@
+name: WhisperX real speech smoke test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/whisperx-smoke.yml'
+      - 'align_audio.py'
+      - 'caption_builder.py'
+      - 'requirements-whisperx.txt'
+permissions:
+  contents: read
+jobs:
+  real-speech:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install audio tools
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
+      - name: Install WhisperX
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-whisperx.txt
+          python -m pip check
+      - name: Generate original English speech fixture
+        run: |
+          mkdir -p smoke-input
+          printf '%s\n' 'The sun is shining. The sky is blue.' > smoke-input/reference.txt
+          espeak-ng -v en-us -s 135 -w smoke-input/speech.wav -f smoke-input/reference.txt
+      - name: Run real model transcription and alignment
+        run: |
+          python align_audio.py --audio smoke-input/speech.wav --reference smoke-input/reference.txt --language en --device cpu --batch-size 4 --model small --output-dir smoke-result
+      - name: Check generated outputs
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from subtitles import read_srt, estimated_width
+          from sync_check import read_words, inspect_sync, audio_duration
+          root = Path("smoke-result")
+          report = json.loads((root / "sync_report.json").read_text(encoding="utf-8"))
+          cues = read_srt(root / "captions.srt")
+          words = read_words(root / "word_times.csv")
+          assert report["reference_text_matches"] is True, report
+          assert report["asr_word_coverage_matches"] is True, report
+          assert report["matched_cues"] == len(cues) > 0, report
+          assert report["independent_acoustic_verification"] is False
+          assert all(estimated_width(c.text, 70) + 6 <= 972 for c in cues)
+          checked = inspect_sync(cues, audio_duration("smoke-input/speech.wav"), words)
+          assert checked["status"] == "PASS_AGAINST_SUPPLIED_ALIGNMENT", checked
+          print(json.dumps(report, indent=2))
+          PY
+      - name: Preserve synthetic-speech diagnostic outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: whisperx-smoke-results
+          path: smoke-result/
+          if-no-files-found: warn
+          retention-days: 7
