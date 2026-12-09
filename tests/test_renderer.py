@@ -34,7 +34,10 @@ class RendererTests(unittest.TestCase):
             captions.write_text("1\n00:00:00,000 --> 00:00:01,000\nHello\n", encoding="utf-8")
             def fake_run(cmd, **kwargs):
                 self.assertIn("libx264", cmd)
-                self.assertIn("subtitles=captions.srt", cmd[cmd.index("-vf") + 1])
+                self.assertIn("subtitles=captions.ass", cmd[cmd.index("-vf") + 1])
+                ass = (Path(kwargs["cwd"]) / "captions.ass").read_text(encoding="utf-8")
+                self.assertIn(r"\pos(540,1152)", ass)
+                self.assertIn("WrapStyle: 2", ass)
                 Path(cmd[-1]).write_bytes(b"mock video")
             with patch("main.shutil.which", return_value="ffmpeg"), patch("main.subprocess.run", side_effect=fake_run):
                 render(image, audio, output, subtitles=captions)
