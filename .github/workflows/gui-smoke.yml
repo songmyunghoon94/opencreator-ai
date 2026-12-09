@@ -1,0 +1,32 @@
+name: Desktop GUI smoke test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'gui.py'
+      - '.github/workflows/gui-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  gui:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install virtual display
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xauth
+      - name: Exercise Tk window on Linux
+        if: runner.os == 'Linux'
+        run: xvfb-run -a python gui.py --smoke-test
+      - name: Exercise Tk window on Windows
+        if: runner.os == 'Windows'
+        run: python gui.py --smoke-test
