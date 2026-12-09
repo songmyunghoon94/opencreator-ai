@@ -43,6 +43,32 @@ Add `--plan-only` to print the timeline JSON without rendering. Optional `--word
 
 The renderer checks each intermediate scene frame count and validates the final MP4 dimensions, frame rate, codecs, and audio/video duration against the narration (120 ms tolerance). Output is not overwritten; temporary files are cleaned up. It prints a JSON timeline and output check. Rendering many scenes can consume substantial CPU time and temporary disk space. Visual quality, actual caption placement and speech alignment still require review. Real mixed-media CI tests and Windows-specific rendering validation should be checked before production use.
 
+## One-command production (experimental)
+
+```powershell
+python produce.py --visuals scene01.png scene02.mp4 scene03.jpg --narration narration.wav --output-dir output/project01 --preset shorts --scene-seconds 10 --subtitles captions.srt --word-times word_times.csv --music background.mp3 --normalize
+```
+
+For automatic WhisperX captions, install the optional dependency and replace `--subtitles` and `--word-times` with `--auto-align --language ko --reference narration.txt`. If speech recognition differs from the reference, the pipeline stops before rendering.
+
+The output directory must be new. It contains `final.mp4` on successful rendering and `production_report.json` with stage results and quality flags. Optional mixing creates `mixed.wav`; optional automatic alignment creates an `alignment/` folder. A technically successful video still requires visual and acoustic review.
+
+## Technical quality control
+
+```powershell
+python quality_check.py --video final.mp4 --preset shorts --narration narration.wav --subtitles captions.srt --word-times word_times.csv
+```
+
+Checks full stream decoding, resolution, 25 fps, H.264/AAC, stream durations, black intervals, silence, integrated loudness, true peak, and supplied subtitle timing. Defaults: black intervals ≥0.5 s, silence ≥2 s at -45 dB, -21 LUFS ±3 and peak ≤-1 dBTP. Exit 0 is technical pass, 1 failure, 2 invalid input or execution error, 3 review. Black scenes and silence may be intentional. Supplied subtitle timing is not proof of actual on-screen appearance or speech alignment. With mixed music, silence detection analyzes the mixed audio, not isolated narration.
+
+## Narration and music mixing
+
+```powershell
+python audio_mix.py --narration narration.wav --music background.mp3 --output mixed.wav --target-lufs -21 --music-db -20
+```
+
+Music is optional and loops to the narration duration. The tool measures source loudness and applies bounded gain, a quieter music loudness target and a sample-peak limiter, then measures the output again. It does not guarantee exact final LUFS or true-peak compliance; review the report. Use authorized music and source media.
+
 ## Subtitle styling and sync checks
 
 ```sh
