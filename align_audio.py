@@ -33,6 +33,22 @@ def align_audio(path, model_name="small", language=None, device="cpu", batch_siz
     return aligned, recognized, detected
 
 
+def reference_difference(recognized, reference):
+    """Return the first normalized mismatch and surrounding text, not an accuracy score."""
+    actual, expected = normalized(recognized), normalized(reference)
+    prefix = 0
+    while prefix < min(len(actual), len(expected)) and actual[prefix] == expected[prefix]:
+        prefix += 1
+    if actual == expected:
+        return None
+    start = max(0, prefix - 12)
+    return {"first_mismatch_normalized_index": prefix,
+            "recognized_character_count": len(actual), "reference_character_count": len(expected),
+            "recognized_excerpt": actual[start:prefix + 24],
+            "reference_excerpt": expected[start:prefix + 24],
+            "excerpt_start_index": start}
+
+
 def make_report(words, cues, duration, recognized, reference=None, tolerance=0.15):
     joined = " ".join(w.text for w in words)
     report = inspect_sync(cues, duration,
@@ -41,6 +57,7 @@ def make_report(words, cues, duration, recognized, reference=None, tolerance=0.1
     report["asr_word_coverage_matches"] = normalized(joined) == normalized(recognized)
     report["reference_text_matches"] = (None if reference is None else
                                         normalized(joined) == normalized(reference))
+    report["reference_difference"] = (None if reference is None else reference_difference(joined, reference))
     report["independent_acoustic_verification"] = False
     if not report["asr_word_coverage_matches"]:
         report["issues"].append("Aligned words do not cover the recognized transcript.")
