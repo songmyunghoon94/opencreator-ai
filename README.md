@@ -47,7 +47,7 @@ The renderer checks each intermediate scene frame count and validates the final 
 
 Run `python gui.py` in the project directory. Select visuals in the desired order, choose narration and optional music/subtitles, set the video format, and select a new output directory. The desktop interface invokes the same production CLI and shows its logs; it requires Tkinter (normally available with the standard Windows Python installer). The WhisperX environment must be used if automatic alignment is enabled.
 
-The GUI command-building logic is tested separately. Real window interaction and layout have not yet been validated on Windows; the CLI remains available as a fallback.
+The GUI command-building logic is tested separately. A real Tkinter window smoke test passed on Windows and Linux ([run](https://github.com/songmyunghoon94/opencreator-ai/actions/runs/48257278297)), including clip reordering/removal and option-to-command construction. Full user-driven rendering and layout on the user's PC remain unverified.
 
 ## One-command production (experimental)
 
@@ -119,7 +119,7 @@ The pipeline aligns the recognized transcript, not an arbitrary supplied script.
 - `recognized.txt`: ASR transcript.
 - `sync_report.json`: coverage, timing and optional original-script comparison.
 
-A single long word can exceed the target duration; a word that exceeds the width limit is rejected. Formatting, Arabic digits versus spoken number words, and ASR errors can cause reference mismatch. Review failures manually. Exit 0 means internally consistent generated timestamps, **not** independently verified acoustic accuracy. Exit 1 means mismatch; exit 2 means execution or alignment error. A real English synthetic-speech CPU test passed on Linux; see [validation record](VALIDATION.md). Korean/Spanish, Windows real-model execution, CUDA and longer speech require separate validation.
+A single long word can exceed the target duration; a word that exceeds the width limit is rejected. Formatting, Arabic digits versus spoken number words, and ASR errors can cause reference mismatch. Review failures manually. Exit 0 means internally consistent generated timestamps, **not** independently verified acoustic accuracy. Exit 1 means mismatch; exit 2 means execution or alignment error. A real English synthetic-speech CPU test passed on Linux; the Korean and Spanish baseline failed the exact reference gate. See [validation record](VALIDATION.md). To retry with a larger model, add `--retry-model medium` to `align_audio.py` or `produce.py`. The report records each attempt and normalized character error rate (exact edit distance for bounded-size inputs). It chooses the best available attempt without replacing recognized speech with the reference. Actual accuracy improvement, Windows real-model execution, CUDA and longer speech require separate validation.
 
 After reviewing the report, render using matching settings:
 
@@ -157,7 +157,7 @@ python benchmark_alignment.py --generated output/alignment/word_times.csv --refe
 
 Reports per-word start/end errors, mean and maximum absolute boundary error, and percentage of words within tolerance. This tool cannot authenticate the reference annotation. Do not reuse the generated CSV as a reference.
 
-The multilingual smoke workflow tests synthetic English, Korean and Spanish. The manually triggered [duration benchmark](https://github.com/songmyunghoon94/opencreator-ai/actions/workflows/whisperx-duration.yml) offers approximately one-minute and thirty-minute repeated synthetic speech, capturing CPU wall time and peak memory. These tests are not substitutes for real narration or GPU validation.
+The multilingual smoke workflow tests synthetic English, Korean and Spanish. The [duration benchmark](https://github.com/songmyunghoon94/opencreator-ai/actions/workflows/whisperx-duration.yml) offers approximately one-minute and thirty-minute repeated synthetic speech, capturing CPU wall time and peak memory. The [long-video benchmark](https://github.com/songmyunghoon94/opencreator-ai/actions/workflows/long-video.yml) renders and checks one-minute and thirty-minute Full HD outputs with generated color images, tones and subtitles. The [independent synthetic timing benchmark](https://github.com/songmyunghoon94/opencreator-ai/actions/workflows/independent-sync.yml) compares WhisperX intervals with sample-clock activity envelopes from individually synthesized words; this is independent of WhisperX but not human phonetic ground truth. These tests are not substitutes for real narration or GPU validation.
 
 ## Roadmap
 
