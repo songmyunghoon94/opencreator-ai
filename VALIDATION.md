@@ -21,3 +21,11 @@ Commit: `b629a921ce23c7ce6561bd2c9728b2080591e887`
 - Natural narration, actual Windows model execution, CUDA/VRAM usage and font rendering.
 
 No user adoption, independent timing accuracy or production performance claims are made.
+
+## Follow-up validation — 2026-12-09
+
+- [Mixed-media montage tests](https://github.com/songmyunghoon94/opencreator-ai/actions/runs/48252079852): all five jobs passed (four Windows/Linux Python unit-test jobs and Linux actual FFmpeg rendering). Scene frame counts and source ordering were tested using generated color fixtures.
+- [Multilingual WhisperX diagnostics](https://github.com/songmyunghoon94/opencreator-ai/actions/runs/48255731470): English passed; Korean and Spanish executed the real model and generated outputs, but failed the reference-transcript gate. Korean recognized "감염하세요. 오른라오시카소 습니다." instead of "안녕하세요. 오늘은 날씨가 좋습니다."; Spanish recognized "El sol guía. El cielo es azul." instead of "El sol brilla. El cielo es azul." These are failures on synthetic speech; they do not quantify natural-speech accuracy. No pass threshold was relaxed.
+- [Audio mixer and production pipeline tests](https://github.com/songmyunghoon94/opencreator-ai/actions/runs/48256088109): all five jobs passed. The Linux real-render job ran 32 tests, including actual audio mixing, black/silent video inspection, full production from synthetic media and alignment-failure blocking.
+- [Reference mismatch diagnostic tests](https://github.com/songmyunghoon94/opencreator-ai/actions/runs/48256344446): passed.
+- Desktop GUI prototype and command construction tests added subsequently. Actual Windows window interaction, real Korean/Spanish narration accuracy, long-duration processing and low-VRAM GPU performance remain unverified.
