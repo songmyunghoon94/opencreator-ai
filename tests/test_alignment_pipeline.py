@@ -65,6 +65,11 @@ class AlignmentPipelineTests(unittest.TestCase):
     def test_complete_mock_pipeline(self):
         self.exercise("안녕하세요 여러분.", 0)
 
+    def test_character_error_rate(self):
+        self.assertEqual(align_audio.transcript_error('안녕', '안녕')['character_error_rate'], 0)
+        self.assertEqual(align_audio.transcript_error('abc', 'abd')['edit_distance'], 1)
+        self.assertAlmostEqual(align_audio.transcript_error('abc', 'abd')['character_error_rate'], 1/3)
+
     def test_reference_mismatch_writes_report(self):
         self.exercise("안녕하세요 세상.", 1)
 
