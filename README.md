@@ -43,13 +43,19 @@ Add `--plan-only` to print the timeline JSON without rendering. Optional `--word
 
 The renderer checks each intermediate scene frame count and validates the final MP4 dimensions, frame rate, codecs, and audio/video duration against the narration (120 ms tolerance). Output is not overwritten; temporary files are cleaned up. It prints a JSON timeline and output check. Rendering many scenes can consume substantial CPU time and temporary disk space. Visual quality, actual caption placement and speech alignment still require review. Real mixed-media CI tests and Windows-specific rendering validation should be checked before production use.
 
+## Desktop interface (experimental)
+
+Run `python gui.py` in the project directory. Select visuals in the desired order, choose narration and optional music/subtitles, set the video format, and select a new output directory. The desktop interface invokes the same production CLI and shows its logs; it requires Tkinter (normally available with the standard Windows Python installer). The WhisperX environment must be used if automatic alignment is enabled.
+
+The GUI command-building logic is tested separately. Real window interaction and layout have not yet been validated on Windows; the CLI remains available as a fallback.
+
 ## One-command production (experimental)
 
 ```powershell
 python produce.py --visuals scene01.png scene02.mp4 scene03.jpg --narration narration.wav --output-dir output/project01 --preset shorts --scene-seconds 10 --subtitles captions.srt --word-times word_times.csv --music background.mp3 --normalize
 ```
 
-For automatic WhisperX captions, install the optional dependency and replace `--subtitles` and `--word-times` with `--auto-align --language ko --reference narration.txt`. If speech recognition differs from the reference, the pipeline stops before rendering.
+For automatic WhisperX captions, install the optional dependency and replace `--subtitles` and `--word-times` with `--auto-align --language ko --reference narration.txt`. If speech recognition differs from the reference, the pipeline stops before rendering and the alignment report shows the first normalized mismatch. Optional `--model medium --device cpu --batch-size 2` selects a larger recognizer; its performance and accuracy require separate validation.
 
 The output directory must be new. It contains `final.mp4` on successful rendering and `production_report.json` with stage results and quality flags. Optional mixing creates `mixed.wav`; optional automatic alignment creates an `alignment/` folder. A technically successful video still requires visual and acoustic review.
 
