@@ -1,0 +1,2 @@
+# Optional speech alignment; use a dedicated Python environment.
+whisperx==3.8.6
