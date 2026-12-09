@@ -21,6 +21,8 @@ def extract_words(result):
         text = " ".join(str(item.get("word") or "").split())
         if not text:
             continue
+        if any(c in text for c in "{}\\"):
+            raise ValueError(f"Word {i}: unsupported subtitle control character")
         if not normalized(text):
             if words:
                 prev = words[-1]
@@ -35,8 +37,6 @@ def extract_words(result):
         start, end = round(start, 3), round(end, 3)
         if end <= start or (words and start < words[-1].end):
             raise ValueError(f"Word {i}: zero length, overlap or out-of-order timing")
-        if any(c in text for c in "{}\\"):
-            raise ValueError(f"Word {i}: unsupported subtitle control character")
         words.append(Word(text, start, end))
     if not words:
         raise ValueError("No usable aligned words.")
