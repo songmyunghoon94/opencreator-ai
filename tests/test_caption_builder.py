@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 from caption_builder import Word, extract_words, group_words, save_captions
-from align_audio import make_report
+from align_audio import make_report, reference_difference
 from subtitles import read_srt, estimated_width
 from sync_check import read_words
 
@@ -35,6 +35,13 @@ class CaptionBuilderTests(unittest.TestCase):
         words = [Word("Hello.", 0, .3), Word("Next", .3, .6),
                  Word("pause", 1.2, 1.4), Word("again", 1.4, 2.0)]
         self.assertEqual(len(group_words(words, max_duration=.7)), 4)
+
+    def test_reference_difference(self):
+        self.assertIsNone(reference_difference("Hello, world!", "hello world"))
+        diff = reference_difference("El sol guía", "El sol brilla")
+        self.assertEqual(diff["first_mismatch_normalized_index"], 5)
+        self.assertEqual(diff["recognized_excerpt"], "elsolguía")
+        self.assertEqual(diff["reference_excerpt"], "elsolbrilla")
 
     def test_reference_check(self):
         words = [Word("안녕", .1, .5), Word("세계", .6, 1)]
