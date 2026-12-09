@@ -28,7 +28,7 @@ def make_assets(folder):
                        for i in range(rate * 2))
             f.writeframes(b"".join(struct.pack("<h", s) for s in samples))
     with captions.open("x", encoding="utf-8") as f:
-        f.write("1\n00:00:00,200 --> 00:00:01,800\nOpenCreator AI demo\n")
+        f.write("1\n00:00:00,200 --> 00:00:01,800\nAI demo\n")
     return image, audio, captions
 
 
