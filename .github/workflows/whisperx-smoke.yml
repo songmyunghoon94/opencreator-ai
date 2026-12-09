@@ -14,9 +14,25 @@ jobs:
   real-speech:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: en
+            voice: en-us
+            text: 'The sun is shining. The sky is blue.'
+          - language: es
+            voice: es
+            text: 'El sol brilla. El cielo es azul.'
+          - language: ko
+            voice: ko
+            text: '안녕하세요. 오늘은 날씨가 좋습니다.'
     env:
       HF_HUB_DISABLE_TELEMETRY: '1'
       OMP_NUM_THREADS: '2'
+      TEST_LANGUAGE: ${{ matrix.language }}
+      TEST_VOICE: ${{ matrix.voice }}
+      TEST_TEXT: ${{ matrix.text }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,18 +45,19 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-whisperx.txt
           python -m pip check
-      - name: Generate original English speech fixture
+      - name: Generate original multilingual speech fixture
         run: |
           mkdir -p smoke-input
-          printf '%s\n' 'The sun is shining. The sky is blue.' > smoke-input/reference.txt
-          espeak-ng -v en-us -s 135 -w smoke-input/speech.wav -f smoke-input/reference.txt
+          printf '%s\n' "$TEST_TEXT" > smoke-input/reference.txt
+          espeak-ng -v "$TEST_VOICE" -s 135 -w smoke-input/speech.wav -f smoke-input/reference.txt
       - name: Run real model transcription and alignment
         run: |
-          python align_audio.py --audio smoke-input/speech.wav --reference smoke-input/reference.txt --language en --device cpu --batch-size 4 --model small --output-dir smoke-result
+          python align_audio.py --audio smoke-input/speech.wav --reference smoke-input/reference.txt --language "$TEST_LANGUAGE" --device cpu --batch-size 4 --model small --output-dir smoke-result
       - name: Check generated outputs
         run: |
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
           from subtitles import read_srt, estimated_width
           from sync_check import read_words, inspect_sync, audio_duration
@@ -48,6 +65,7 @@ jobs:
           report = json.loads((root / "sync_report.json").read_text(encoding="utf-8"))
           cues = read_srt(root / "captions.srt")
           words = read_words(root / "word_times.csv")
+          assert report["language"] == os.environ["TEST_LANGUAGE"], report
           assert report["reference_text_matches"] is True, report
           assert report["asr_word_coverage_matches"] is True, report
           assert report["matched_cues"] == len(cues) > 0, report
@@ -61,7 +79,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: whisperx-smoke-results
+          name: whisperx-smoke-results-${{ matrix.language }}
           path: smoke-result/
           if-no-files-found: warn
           retention-days: 7
