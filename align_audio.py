@@ -49,6 +49,26 @@ def reference_difference(recognized, reference):
             "excerpt_start_index": start}
 
 
+def transcript_error(recognized, reference):
+    """Character edit rate on normalized text; exact Levenshtein for short samples."""
+    actual, expected = normalized(recognized), normalized(reference)
+    if not expected:
+        raise ValueError("Reference text is empty.")
+    # Bound quadratic work on long narration. Exact-match needs no distance calculation.
+    if actual == expected:
+        return {"character_error_rate": 0.0, "edit_distance": 0}
+    if len(actual) * len(expected) > 4_000_000:
+        return {"character_error_rate": None, "edit_distance": None,
+                "reason": "Input too long for bounded exact edit-distance calculation"}
+    prev = list(range(len(actual) + 1))
+    for i, char in enumerate(expected, 1):
+        row = [i]
+        for j, other in enumerate(actual, 1):
+            row.append(min(row[-1] + 1, prev[j] + 1, prev[j - 1] + (char != other)))
+        prev = row
+    return {"character_error_rate": prev[-1] / len(expected), "edit_distance": prev[-1]}
+
+
 def make_report(words, cues, duration, recognized, reference=None, tolerance=0.15):
     joined = " ".join(w.text for w in words)
     report = inspect_sync(cues, duration,
@@ -58,6 +78,7 @@ def make_report(words, cues, duration, recognized, reference=None, tolerance=0.1
     report["reference_text_matches"] = (None if reference is None else
                                         normalized(joined) == normalized(reference))
     report["reference_difference"] = (None if reference is None else reference_difference(joined, reference))
+    report["reference_error"] = (None if reference is None else transcript_error(joined, reference))
     report["independent_acoustic_verification"] = False
     if not report["asr_word_coverage_matches"]:
         report["issues"].append("Aligned words do not cover the recognized transcript.")
@@ -77,6 +98,7 @@ def main():
     parser.add_argument("--reference", help="Optional original UTF-8 narration TXT for comparison only")
     parser.add_argument("--language", choices=["ko", "en", "es"], help="Auto-detect if omitted")
     parser.add_argument("--model", default="small")
+    parser.add_argument("--retry-model", help="Optional second model if the first attempt fails validation")
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     parser.add_argument("--batch-size", type=int, default=4)
     parser.add_argument("--preset", choices=SIZES, default="shorts")
@@ -95,13 +117,31 @@ def main():
         if reference is not None and not normalized(reference):
             raise ValueError("Reference text is empty.")
         duration = audio_duration(audio)
-        aligned, recognized, language = align_audio(audio, args.model, args.language,
-                                                     args.device, args.batch_size)
-        words = extract_words(aligned)
-        cues = group_words(words, SIZES[args.preset][0], args.font_size,
-                           args.outline, args.max_duration)
-        report = make_report(words, cues, duration, recognized, reference)
-        report.update({"language": language, "model": args.model, "device": args.device,
+        attempts = []
+        best = None
+        for model_name in dict.fromkeys([args.model] + ([args.retry_model] if args.retry_model else [])):
+            try:
+                aligned, recognized, language = align_audio(audio, model_name, args.language,
+                                                             args.device, args.batch_size)
+                words = extract_words(aligned)
+                cues = group_words(words, SIZES[args.preset][0], args.font_size,
+                                   args.outline, args.max_duration)
+                report = make_report(words, cues, duration, recognized, reference)
+                error = (report["reference_error"] or {}).get("character_error_rate")
+                attempts.append({"model": model_name, "status": report["status"],
+                                 "character_error_rate": error})
+                rank = (report["status"] == "FAIL", error if error is not None else float("inf"))
+                if best is None or rank < best[0]:
+                    best = (rank, model_name, words, cues, report, recognized, language)
+                if report["status"] != "FAIL":
+                    break
+            except Exception as exc:
+                attempts.append({"model": model_name, "status": "ERROR", "error": str(exc)})
+        if best is None:
+            raise RuntimeError("All alignment attempts failed: " + json.dumps(attempts, ensure_ascii=False))
+        _, selected_model, words, cues, report, recognized, language = best
+        report["attempts"] = attempts
+        report.update({"language": language, "model": selected_model, "device": args.device,
                        "alignment_source": "WhisperX ASR transcript", "preset": args.preset,
                        "font_size": args.font_size, "outline": args.outline})
         folder.mkdir(parents=True, exist_ok=False)
