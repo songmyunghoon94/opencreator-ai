@@ -1,0 +1,75 @@
+name: Long video performance benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/long-video.yml'
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        seconds: [60, 1800]
+    env:
+      TARGET_SECONDS: ${{ matrix.seconds }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core time
+      - name: Generate original test media and subtitle cues
+        run: |
+          mkdir -p long-input
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from caption_builder import stamp
+          root = Path("long-input")
+          for i, color in enumerate([(180, 60, 30), (30, 130, 170), (60, 170, 70)]):
+              (root / f"scene{i}.ppm").write_bytes(b"P6\n320 180\n255\n" + bytes(color) * (320 * 180))
+          duration = int(os.environ["TARGET_SECONDS"])
+          with (root / "captions.srt").open("w", encoding="utf-8") as f:
+              for i, start in enumerate(range(0, duration, 30), 1):
+                  f.write(f"{i}\n{stamp(start)} --> {stamp(min(start + 3, duration))}\nTest scene {i}\n\n")
+          PY
+          ffmpeg -v error -f lavfi -i "sine=frequency=440:sample_rate=16000:duration=$TARGET_SECONDS" -c:a pcm_s16le long-input/voice.wav
+      - name: Measure full HD production and QC
+        run: |
+          /usr/bin/time -v -o video-metrics.txt python produce.py --visuals long-input/scene0.ppm long-input/scene1.ppm long-input/scene2.ppm --narration long-input/voice.wav --subtitles long-input/captions.srt --preset landscape --scene-seconds 300 --output-dir long-result > pipeline-log.txt
+      - name: Assert output length and full decode
+        run: |
+          python - <<'PY'
+          import os, json
+          from pathlib import Path
+          result = json.loads(Path("long-result/production_report.json").read_text(encoding="utf-8"))
+          target = int(os.environ["TARGET_SECONDS"])
+          quality = result["stages"]["quality"]
+          assert result["status"] == "REVIEW_REQUIRED", result
+          assert quality["decode_ok"] and quality["status"] != "FAIL", quality
+          assert abs(quality["metadata"]["video_seconds"] - target) <= .12, quality
+          assert abs(quality["metadata"]["audio_seconds"] - target) <= .12, quality
+          print(json.dumps({"duration_seconds": target, "video": quality["metadata"],
+                            "file_bytes": Path("long-result/final.mp4").stat().st_size}, indent=2))
+          PY
+      - name: Print and save benchmark results
+        if: always()
+        run: |
+          if [ -f video-metrics.txt ]; then cat video-metrics.txt; fi
+          if [ -f pipeline-log.txt ]; then tail -n 30 pipeline-log.txt; fi
+      - name: Upload metrics only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: long-video-${{ matrix.seconds }}
+          path: |
+            video-metrics.txt
+            pipeline-log.txt
+            long-result/production_report.json
+          if-no-files-found: warn
+          retention-days: 7
