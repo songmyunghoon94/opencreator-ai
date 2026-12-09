@@ -1,0 +1,85 @@
+name: WhisperX duration benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Target audio duration (seconds)
+        type: choice
+        options:
+          - '60'
+          - '1800'
+        default: '60'
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TARGET_SECONDS: ${{ inputs.seconds }}
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install tools
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng time
+          python -m pip install -r requirements-whisperx.txt
+          python -m pip check
+      - name: Generate repeatable synthetic long speech
+        run: |
+          mkdir -p duration-input
+          espeak-ng -v en-us -s 135 -w duration-input/phrase.wav 'The sun is shining. The sky is blue.'
+          python - <<'PY'
+          import math
+          import os
+          import wave
+          from pathlib import Path
+          root = Path("duration-input")
+          with wave.open(str(root / "phrase.wav"), "rb") as f:
+              params = f.getparams()
+              audio = f.readframes(f.getnframes())
+          rate = params.framerate
+          silence = b"\0" * (rate * params.sampwidth * params.nchannels)
+          block = audio + silence
+          duration = len(block) / (rate * params.sampwidth * params.nchannels)
+          repeats = math.ceil(int(os.environ["TARGET_SECONDS"]) / duration)
+          with wave.open(str(root / "speech.wav"), "wb") as f:
+              f.setparams(params)
+              for _ in range(repeats):
+                  f.writeframesraw(block)
+          (root / "reference.txt").write_text(("The sun is shining. The sky is blue.\n") * repeats, encoding="utf-8")
+          print(f"Generated {repeats} blocks; duration {repeats * duration:.2f} s")
+          PY
+      - name: Run and measure long alignment
+        run: |
+          /usr/bin/time -v -o duration-metrics.txt python align_audio.py --audio duration-input/speech.wav --reference duration-input/reference.txt --language en --device cpu --model small --batch-size 4 --output-dir duration-result
+      - name: Verify outputs
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from sync_check import read_words, inspect_sync, audio_duration
+          from subtitles import read_srt
+          root = Path("duration-result")
+          duration = audio_duration("duration-input/speech.wav")
+          assert duration >= int(os.environ["TARGET_SECONDS"])
+          report = json.loads((root / "sync_report.json").read_text(encoding="utf-8"))
+          assert report["reference_text_matches"] is True, report["issues"]
+          assert inspect_sync(read_srt(root / "captions.srt"), duration, read_words(root / "word_times.csv"))["status"] == "PASS_AGAINST_SUPPLIED_ALIGNMENT"
+          print({k: report[k] for k in ("audio_duration_seconds", "cue_count", "status")})
+          PY
+      - name: Preserve benchmark diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: duration-benchmark
+          path: |
+            duration-result/
+            duration-metrics.txt
+          if-no-files-found: warn
+          retention-days: 7
