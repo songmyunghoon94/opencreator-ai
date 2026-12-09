@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local media, credentials and generated demo output
+.env.*
+!.env.example
+/demo-output*/
+/output/
+*.mp4
+*.wav
+*.mp3
+*.safetensors
+*.ckpt
