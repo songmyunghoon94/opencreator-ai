@@ -1,10 +1,11 @@
 # OpenCreator AI
 
-Early-stage open-source tooling for local multimedia production on modest hardware. The first prototype combines a still image, narration and optional existing subtitles into an MP4 without requiring a GPU or paid API.
+Early-stage open-source tooling for local multimedia production on modest hardware. The project combines still images, video clips, narration and optional subtitles into an MP4 without requiring a GPU or paid API. The multi-scene montage is experimental.
 
 ## Current functionality
 
 - CPU-based FFmpeg rendering to 1080 × 1920 (shorts) or 1920 × 1080 (landscape).
+- Ordered image/video montage with narration-driven scene timing, trimming, freeze/loop options and output metadata checks.
 - Aspect-ratio-preserving image scaling and padding.
 - Optional UTF-8 SRT burn-in with configurable size, vertical position, outline and font; single-line layout.
 - Subtitle timing validation against audio duration and optional externally generated word-level timestamps. Optional WhisperX transcription and word alignment are available as an experimental pipeline.
@@ -25,6 +26,22 @@ python main.py --image cover.png --audio narration.wav --subtitles captions.srt 
 ```
 
 Use your own authorized input files. Output paths must not already exist.
+
+## Multi-scene montage (experimental)
+
+Combine ordered images and video clips with one narration track. No GPU or paid API is required.
+
+```powershell
+python montage.py --visuals scene01.png scene02.mp4 scene03.jpg --audio narration.wav --output montage.mp4 --preset shorts --subtitles captions.srt --font-size 70 --subtitle-position 60 --outline 3 --font "Malgun Gothic"
+```
+
+By default all visual sources are used once in the supplied order, dividing the narration duration equally at 25 fps. Longer video clips are trimmed; shorter ones freeze on their last frame by default. Use `--short-video loop` to repeat a short clip instead. Original video-clip audio is discarded; only the narration is included. `--fit contain` preserves the entire picture with padding; `--fit cover` fills the frame by cropping. Transitions are hard cuts.
+
+For fixed scene lengths use `--scene-seconds 10`. Sources are cycled in the supplied order until the audio ends, and the last scene is shortened. If narration ends before all sources are used, later sources are not included. This is duration-based editing, not semantic scene matching. The total frame count is rounded up to the next 25-fps frame.
+
+Add `--plan-only` to print the timeline JSON without rendering. Optional `--word-times word_times.csv` checks subtitles against supplied word intervals and rejects detected mismatches before rendering. Without word times, subtitle validation is timing-only, not acoustic verification.
+
+The renderer checks each intermediate scene frame count and validates the final MP4 dimensions, frame rate, codecs, and audio/video duration against the narration (120 ms tolerance). Output is not overwritten; temporary files are cleaned up. It prints a JSON timeline and output check. Rendering many scenes can consume substantial CPU time and temporary disk space. Visual quality, actual caption placement and speech alignment still require review. Real mixed-media CI tests and Windows-specific rendering validation should be checked before production use.
 
 ## Subtitle styling and sync checks
 
