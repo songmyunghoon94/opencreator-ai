@@ -25,13 +25,25 @@ python main.py --image cover.png --audio narration.wav --subtitles captions.srt 
 
 Use your own authorized input files. Output paths must not already exist.
 
+## Reproducible demo
+
+Generate synthetic media and render a two-second example without supplying any media or API key:
+
+```sh
+python demo.py
+```
+
+The result is `demo-output/demo.mp4`. To run again, use a new folder, e.g. `python demo.py --directory demo-output-2 --preset landscape`.
+
+On Windows, `powershell -NoProfile -File install.ps1` checks prerequisites; it does not install packages or change system settings. If script execution is blocked, run the Python demo directly after checking `python --version`, `ffmpeg -version` and `ffprobe -version`.
+
 ## Tests
 
 ```sh
 python -m unittest discover -s tests -v
 ```
 
-The initial unit tests use mocked FFmpeg calls; real rendering and Windows compatibility require validation. No public usage or dependency statistics are claimed.
+Unit tests use mocked FFmpeg calls. Real integration tests render both presets with synthetic media and use ffprobe to check dimensions, codecs and duration. Set `OPENCREATOR_REAL_TESTS=1` to enable them (PowerShell: `$env:OPENCREATOR_REAL_TESTS = '1'`). GitHub Actions is configured to run real integration tests on Linux; Windows real rendering requires separate validation. No public usage or dependency statistics are claimed.
 
 ## Roadmap
 
