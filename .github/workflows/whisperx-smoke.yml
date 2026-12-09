@@ -75,6 +75,11 @@ jobs:
           assert checked["status"] == "PASS_AGAINST_SUPPLIED_ALIGNMENT", checked
           print(json.dumps(report, indent=2))
           PY
+      - name: Print diagnostic transcript and report
+        if: always()
+        run: |
+          if [ -f smoke-result/recognized.txt ]; then cat smoke-result/recognized.txt; fi
+          if [ -f smoke-result/sync_report.json ]; then cat smoke-result/sync_report.json; fi
       - name: Preserve synthetic-speech diagnostic outputs
         if: always()
         uses: actions/upload-artifact@v4
