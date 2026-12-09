@@ -13,7 +13,7 @@ permissions:
 jobs:
   real-speech:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -21,18 +21,22 @@ jobs:
           - language: en
             voice: en-us
             text: 'The sun is shining. The sky is blue.'
+            retry: small
           - language: es
             voice: es
             text: 'El sol brilla. El cielo es azul.'
+            retry: medium
           - language: ko
             voice: ko
             text: '안녕하세요. 오늘은 날씨가 좋습니다.'
+            retry: medium
     env:
       HF_HUB_DISABLE_TELEMETRY: '1'
       OMP_NUM_THREADS: '2'
       TEST_LANGUAGE: ${{ matrix.language }}
       TEST_VOICE: ${{ matrix.voice }}
       TEST_TEXT: ${{ matrix.text }}
+      RETRY_MODEL: ${{ matrix.retry }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -52,7 +56,7 @@ jobs:
           espeak-ng -v "$TEST_VOICE" -s 135 -w smoke-input/speech.wav -f smoke-input/reference.txt
       - name: Run real model transcription and alignment
         run: |
-          python align_audio.py --audio smoke-input/speech.wav --reference smoke-input/reference.txt --language "$TEST_LANGUAGE" --device cpu --batch-size 4 --model small --output-dir smoke-result
+          python align_audio.py --audio smoke-input/speech.wav --reference smoke-input/reference.txt --language "$TEST_LANGUAGE" --device cpu --batch-size 4 --model small --retry-model "$RETRY_MODEL" --output-dir smoke-result
       - name: Check generated outputs
         run: |
           python - <<'PY'
