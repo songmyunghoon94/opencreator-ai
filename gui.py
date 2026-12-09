@@ -32,7 +32,7 @@ def build_command(visuals, values):
         args.append("--normalize")
     if values.get("auto_align"):
         args.append("--auto-align")
-        for key in ("language", "model", "device", "batch_size"):
+        for key in ("language", "model", "retry_model", "device", "batch_size"):
             if values.get(key) not in (None, "", "auto"):
                 args += ["--" + key.replace("_", "-"), str(values[key])]
     return args
@@ -127,6 +127,7 @@ def main():
     field("music_db", "Music relative target dB", "-20")
     field("language", "Speech language", "ko", ["auto", "ko", "en", "es"])
     field("model", "WhisperX model", "small", ["tiny", "base", "small", "medium", "large-v3"])
+    field("retry_model", "Retry model (optional)", "medium", ["", "medium", "large-v3"])
     field("device", "Speech device", "cpu", ["cpu", "cuda"])
     field("batch_size", "WhisperX batch size", "4")
     opts = ttk.Frame(panel)
