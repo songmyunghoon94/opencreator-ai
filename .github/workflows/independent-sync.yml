@@ -1,0 +1,45 @@
+name: Independent synthetic timing benchmark
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/independent-sync.yml'
+permissions:
+  contents: read
+jobs:
+  timing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng
+      - run: python -m pip install -r requirements-whisperx.txt
+      - run: python synthetic_reference.py --output-dir independent-input
+      - name: Generate aligned word times
+        run: |
+          set +e
+          python align_audio.py --audio independent-input/speech.wav --language en --reference independent-input/reference.txt --model small --retry-model medium --output-dir independent-result
+          result=$?
+          if [ ! -f independent-result/word_times.csv ]; then exit 2; fi
+          echo "Alignment exit code: $result"
+      - name: Compare independently constructed reference
+        run: |
+          set -o pipefail
+          python benchmark_alignment.py --generated independent-result/word_times.csv --reference independent-input/reference.csv --tolerance-ms 150 | tee independent-result/benchmark.json
+      - name: Preserve diagnostic files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: independent-timing
+          path: |
+            independent-input/
+            independent-result/
+          if-no-files-found: warn
+          retention-days: 7
