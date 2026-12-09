@@ -70,6 +70,30 @@ class AlignmentPipelineTests(unittest.TestCase):
         self.assertEqual(align_audio.transcript_error('abc', 'abd')['edit_distance'], 1)
         self.assertAlmostEqual(align_audio.transcript_error('abc', 'abd')['character_error_rate'], 1/3)
 
+    def test_retry_selects_exact_reference_match(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            audio, script, folder = root / "speech.wav", root / "script.txt", root / "result"
+            audio.touch()
+            script.write_text("hello world", encoding="utf-8")
+            def result(text):
+                words = text.split()
+                return ({"word_segments": [
+                    {"word": word, "start": i * .5, "end": (i + 1) * .5}
+                    for i, word in enumerate(words)]}, text, "en")
+            with patch("align_audio.align_audio", side_effect=[result("hello word"), result("hello world")]) as run, \
+                 patch("align_audio.audio_duration", return_value=2.0), \
+                 patch.object(sys, "argv", ["align_audio.py", "--audio", str(audio),
+                    "--reference", str(script), "--output-dir", str(folder),
+                    "--retry-model", "medium"]):
+                self.assertEqual(align_audio.main(), 0)
+                self.assertEqual(run.call_count, 2)
+            report = json.loads((folder / "sync_report.json").read_text(encoding="utf-8"))
+            self.assertEqual(report["model"], "medium")
+            self.assertGreater(report["attempts"][0]["character_error_rate"], 0)
+            self.assertEqual(report["attempts"][1]["character_error_rate"], 0)
+            self.assertFalse(report["independent_acoustic_verification"])
+
     def test_reference_mismatch_writes_report(self):
         self.exercise("안녕하세요 세상.", 1)
 
